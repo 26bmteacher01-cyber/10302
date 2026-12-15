@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>수행평가 D-Day 매니저</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Pretendard / Inter 폰트 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-brand-100 selection:text-brand-700">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+                    <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-none">수행평가 매니저</h1>
+                    <p id="today-date-display" class="text-xs text-slate-500 mt-0.5 font-medium"></p>
+                </div>
+            </div>
+            <button onclick="openModal()" class="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>일정 추가</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 컨테이너 -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- 1. 대시보드 요약 (가장 임박한 일정 & 전체 진행률) -->
+        <section class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <!-- 가장 임박한 수행평가 카드 (7컬럼) -->
+            <div id="urgent-card" class="md:col-span-7 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-5 sm:p-6 shadow-md relative overflow-hidden flex flex-col justify-between min-h-[168px]">
+                <!-- 배경 장식 -->
+                <div class="absolute -right-6 -top-6 w-32 h-32 bg-white/5 rounded-full pointer-events-none"></div>
+                <div class="absolute -right-2 -bottom-10 w-24 h-24 bg-brand-500/20 rounded-full pointer-events-none"></div>
+                
+                <div id="urgent-content" class="relative z-10 h-full flex flex-col justify-between">
+                    <!-- JS로 동적 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 전체 진행률 및 통계 카드 (5컬럼) -->
+            <div class="md:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">전체 완료율</span>
+                        <span id="progress-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-600">0%</span>
+                    </div>
+                    <div class="flex items-baseline gap-2 mb-3">
+                        <span id="progress-percent" class="text-3xl font-extrabold text-slate-900">0%</span>
+                        <span id="progress-count" class="text-sm text-slate-500 font-medium">(0 / 0 완료)</span>
+                    </div>
+                    <!-- 프로그레스 바 -->
+                    <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                        <div id="progress-bar" class="h-full bg-brand-600 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 pt-4 mt-4 border-t border-slate-100 text-center">
+                    <div class="bg-rose-50/70 rounded-xl p-2">
+                        <p class="text-[11px] font-semibold text-rose-600">임박 (D-3 이내)</p>
+                        <p id="stat-urgent" class="text-base font-extrabold text-rose-700 mt-0.5">0건</p>
+                    </div>
+                    <div class="bg-slate-50 rounded-xl p-2">
+                        <p class="text-[11px] font-semibold text-slate-500">진행 중</p>
+                        <p id="stat-active" class="text-base font-extrabold text-slate-800 mt-0.5">0건</p>
+                    </div>
+                    <div class="bg-emerald-50/70 rounded-xl p-2">
+                        <p class="text-[11px] font-semibold text-emerald-600">완료됨</p>
+                        <p id="stat-done" class="text-base font-extrabold text-emerald-700 mt-0.5">0건</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 필터 및 정렬 컨트롤 바 -->
+        <section class="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-sm space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <!-- 과목 필터 칩 (가로 스크롤 지원) -->
+                <div id="subject-filters" class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                    <!-- JS로 동적 생성 -->
+                </div>
+
+                <!-- 정렬 및 완료 숨기기 옵션 -->
+                <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
+                    <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer select-none px-2 py-1.5 rounded-lg hover:bg-slate-50">
+                        <input type="checkbox" id="hide-completed-toggle" onchange="renderApp()" class="rounded text-brand-600 focus:ring-brand-500 w-3.5 h-3.5 cursor-pointer">
+                        <span>완료 항목 숨기기</span>
+                    </label>
+                    <select id="sort-select" onchange="renderApp()" class="text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/70 border-0 rounded-xl px-3 py-2 focus:ring-2 focus:ring-brand-500 cursor-pointer outline-none">
+                        <option value="dueDate">마감일 임박순</option>
+                        <option value="subject">과목명순</option>
+                        <option value="importance">중요도순</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 수행평가 목록 영역 -->
+        <section class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                    <span>수행평가 목록</span>
+                    <span id="list-count-badge" class="text-xs font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full">0</span>
+                </h2>
+                <button onclick="resetToSampleData()" class="text-xs text-slate-400 hover:text-slate-600 underline underline-offset-2 cursor-pointer">
+                    예시 데이터 복원
+                </button>
+            </div>
+
+            <!-- 카드 리스트 컨테이너 -->
+            <div id="assessment-list" class="space-y-3">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="max-w-4xl w-full mx-auto px-4 py-6 text-center text-xs text-slate-400">
+        데이터는 현재 사용 중인 브라우저에 자동 저장됩니다.
+    </footer>
+
+    <!-- 수행평가 등록 / 수정 모달 -->
+    <div id="form-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs transition-opacity">
+        <div class="bg-white rounded-2xl w-full max-w-md shadow-xl border border-slate-100 overflow-hidden transform transition-all">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <h3 id="modal-title" class="text-lg font-bold text-slate-900">새 수행평가 등록</h3>
+                <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="assessment-form" onsubmit="handleFormSubmit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="edit-id" value="">
+
+                <!-- 과목 선택 -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">과목 선택 <span class="text-rose-500">*</span></label>
+                    <div id="modal-subject-options" class="grid grid-cols-3 gap-2">
+                        <!-- JS로 라디오 버튼 스타일 렌더링 -->
+                    </div>
+                </div>
+
+                <!-- 수행평가 제목 -->
+                <div>
+                    <label for="input-title" class="block text-xs font-bold text-slate-700 mb-1.5">수행평가 제목 <span class="text-rose-500">*</span></label>
+                    <input type="text" id="input-title" required placeholder="예: 독서 감상문 발표, 이차함수 서술형 평가"
+                        class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
+                </div>
+
+                <!-- 마감일 & 중요도/비중 (2열) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="input-date" class="block text-xs font-bold text-slate-700 mb-1.5">마감일 (제출일) <span class="text-rose-500">*</span></label>
+                        <input type="date" id="input-date" required
+                            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
+                    </div>
+                    <div>
+                        <label for="input-importance" class="block text-xs font-bold text-slate-700 mb-1.5">중요도 / 반영 비중</label>
+                        <select id="input-importance"
+                            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
+                            <option value="high">상 (반영비중 높음 🔥)</option>
+                            <option value="medium" selected>중 (보통)</option>
+                            <option value="low">하 (가벼운 과제)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 반영 비율 선택 입력 -->
+                <div>
+                    <label for="input-weight" class="block text-xs font-bold text-slate-700 mb-1.5">학기 성적 반영 비율 (선택)</label>
+                    <div class="relative">
+                        <input type="text" id="input-weight" placeholder="예: 20%, 30점 만점 등"
+                            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
+                    </div>
+                </div>
+
+                <!-- 간단한 메모 -->
+                <div>
+                    <label for="input-memo" class="block text-xs font-bold text-slate-700 mb-1.5">준비물 및 평가 범위 메모</label>
+                    <textarea id="input-memo" rows="3" placeholder="예: 교과서 42~65쪽, 검정 볼펜 지참, PPT 5장 이내 제출"
+                        class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition resize-none"></textarea>
+                </div>
+
+                <!-- 하단 버튼 -->
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+                        취소
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition cursor-pointer">
+                        저장하기
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 커스텀 확인/알림 토스트 및 삭제 확인 모달 (alert/confirm 대체) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl w-full max-w-xs p-6 shadow-xl border border-slate-100 text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h4 id="confirm-title" class="text-base font-bold text-slate-900">일정을 삭제할까요?</h4>
+                <p id="confirm-desc" class="text-xs text-slate-500 mt-1">삭제된 수행평가 일정은 복구할 수 없습니다.</p>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">취소</button>
+                <button id="confirm-yes-btn" class="flex-1 py-2.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl cursor-pointer">삭제하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 메시지 -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+        <div class="bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toast-message">저장되었습니다.</span>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 상수 및 과목 색상 설정
+        // ==========================================
+        const STORAGE_KEY = 'kr_school_assessments_v1';
+
+        const SUBJECTS = [
+            { id: '국어', name: '국어', bg: 'bg-rose-100', text: 'text-rose-700', border: 'border-rose-200', dot: 'bg-rose-500' },
+            { id: '수학', name: '수학', bg: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-200', dot: 'bg-blue-500' },
+            { id: '영어', name: '영어', bg: 'bg-amber-100', text: 'text-amber-800', border: 'border-amber-200', dot: 'bg-amber-500' },
+            { id: '사회/역사', name: '사회/역사', bg: 'bg-orange-100', text: 'text-orange-700', border: 'border-orange-200', dot: 'bg-orange-500' },
+            { id: '과학', name: '과학', bg: 'bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200', dot: 'bg-emerald-500' },
+            { id: '기타', name: '기타', bg: 'bg-purple-100', text: 'text-purple-700', border: 'border-purple-200', dot: 'bg-purple-500' }
+        ];
+
+        const IMPORTANCE_MAP = {
+            high: { label: '중요도 상', badge: 'bg-rose-50 text-rose-600 border-rose-200', rank: 1 },
+            medium: { label: '중요도 중', badge: 'bg-slate-100 text-slate-600 border-slate-200', rank: 2 },
+            low: { label: '중요도 하', badge: 'bg-slate-50 text-slate-400 border-slate-200', rank: 3 }
+        };
+
+        // 전역 상태
+        let assessments = [];
+        let selectedSubjectFilter = 'ALL';
+        let pendingConfirmAction = null;
+
+        // ==========================================
+        // 2. 날짜 및 D-Day 유틸리티 함수
+        // ==========================================
+        function getTodayStr(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatKoreanDate(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dateObj = new Date(y, m - 1, d);
+            const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+            return `${m}월 ${d}일 (${weekdays[dateObj.getDay()]})`;
+        }
+
+        function calculateDDay(dueDateStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const [y, m, d] = dueDateStr.split('-').map(Number);
+            const target = new Date(y, m - 1, d);
+            target.setHours(0, 0, 0, 0);
+
+            const diffTime = target.getTime() - today.getTime();
+            const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+            if (diffDays === 0) {
+                return { diff: 0, label: 'D-Day', status: 'today' };
+            } else if (diffDays > 0) {
+                return {
+                    diff: diffDays,
+                    label: `D-${diffDays}`,
+                    status: diffDays <= 3 ? 'urgent' : 'upcoming'
+                };
+            } else {
+                return {
+                    diff: diffDays,
+                    label: `D+${Math.abs(diffDays)} (지남)`,
+                    status: 'overdue'
+                };
+            }
+        }
+
+        // ==========================================
+        // 3. 데이터 초기화 및 LocalStorage 관리
+        // ==========================================
+        function getSampleAssessments() {
+            return [
+                {
+                    id: 'sample-1',
+                    subject: '국어',
+                    title: '현대시 비평문 작성 및 발표',
+                    dueDate: getTodayStr(2), // 2일 뒤 (D-2 임박)
+                    importance: 'high',
+                    weight: '반영비율 25%',
+                    memo: '교과서 2단원 작품 중 1편 선택. A4 1장 분량 원고지 양식 및 3분 발표 대본 준비.',
+                    completed: false
+                },
+                {
+                    id: 'sample-2',
+                    subject: '수학',
+                    title: '함수와 그래프 서술형 논술 평가',
+                    dueDate: getTodayStr(5), // 5일 뒤
+                    importance: 'high',
+                    weight: '반영비율 30%',
+                    memo: '풀이 과정 논리적으로 서술하기. 검정색 볼펜 지참 필수 (연필 사용 불가).',
+                    completed: false
+                },
+                {
+                    id: 'sample-3',
+                    subject: '영어',
+                    title: 'TED 강연 요약 영어 에세이 제출',
+                    dueDate: getTodayStr(9), // 9일 뒤
+                    importance: 'medium',
+                    weight: '20점 만점',
+                    memo: '온라인 클래스 과제방에 PDF 파일로 업로드. 표절 검사 유의.',
+                    completed: false
+                },
+                {
+                    id: 'sample-4',
+                    subject: '과학',
+                    title: '산화 환원 반응 실험 보고서',
+                    dueDate: getTodayStr(-1), // 어제 (완료 처리된 예시)
+                    importance: 'medium',
+                    weight: '반영비율 15%',
+                    memo: '모둠별 실험 결과표 첨부하여 과학실 제출 완료.',
+                    completed: true
+                }
+            ];
+        }
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw === null) {
+                    assessments = getSampleAssessments();
+                    saveData();
+                } else {
+                    assessments = JSON.parse(raw);
+                }
+            } catch (e) {
+                console.error('데이터 로드 실패:', e);
+                assessments = getSampleAssessments();
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(assessments));
+            } catch (e) {
+                console.error('데이터 저장 실패:', e);
+            }
+        }
+
+        function resetToSampleData() {
+            openConfirmModal(
+                '예시 데이터를 복원할까요?',
+                '현재 목록이 초기 예시 수행평가 일정으로 대체됩니다.',
+                '복원하기',
+                () => {
+                    assessments = getSampleAssessments();
+                    saveData();
+                    renderApp();
+                    showToast('예시 데이터가 복원되었습니다.');
+                }
+            );
+        }
+
+        // ==========================================
+        // 4. UI 렌더링 로직
+        // ==========================================
+        function getSubjectStyle(subjectName) {
+            return SUBJECTS.find(s => s.id === subjectName) || SUBJECTS[SUBJECTS.length - 1];
+        }
+
+        function renderHeaderDate() {
+            const now = new Date();
+            const weekdays = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+            const str = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 ${weekdays[now.getDay()]}`;
+            document.getElementById('today-date-display').textContent = str;
+        }
+
+        function renderSubjectFilters() {
+            const container = document.getElementById('subject-filters');
+            const allActive = selectedSubjectFilter === 'ALL';
+
+            let html = `
+                <button onclick="setSubjectFilter('ALL')"
+                    class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                        allActive ? 'bg-slate-900 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                    }">
+                    전체 (${assessments.length})
+                </button>
+            `;
+
+            SUBJECTS.forEach(sub => {
+                const count = assessments.filter(a => a.subject === sub.id).length;
+                const isActive = selectedSubjectFilter === sub.id;
+                html += `
+                    <button onclick="setSubjectFilter('${sub.id}')"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                            isActive
+                                ? `${sub.bg} ${sub.text} ring-2 ring-offset-1 ring-slate-300`
+                                : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200/60'
+                        }">
+                        <span class="w-2 h-2 rounded-full ${sub.dot}"></span>
+                        <span>${sub.name}</span>
+                        <span class="opacity-70">${count}</span>
+                    </button>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function setSubjectFilter(subjectId) {
+            selectedSubjectFilter = subjectId;
+            renderApp();
+        }
+
+        function renderDashboard() {
+            const total = assessments.length;
+            const completedCount = assessments.filter(a => a.completed).length;
+            const activeItems = assessments.filter(a => !a.completed);
+            const urgentCount = activeItems.filter(a => {
+                const d = calculateDDay(a.dueDate);
+                return d.diff <= 3; // D-3 이내 및 지남 포함
+            }).length;
+
+            // 진행률 업데이트
+            const percent = total === 0 ? 0 : Math.round((completedCount / total) * 100);
+            document.getElementById('progress-percent').textContent = `${percent}%`;
+            document.getElementById('progress-badge').textContent = `${percent}% 달성`;
+            document.getElementById('progress-count').textContent = `(${completedCount} / ${total} 완료)`;
+            document.getElementById('progress-bar').style.width = `${percent}%`;
+
+            document.getElementById('stat-urgent').textContent = `${urgentCount}건`;
+            document.getElementById('stat-active').textContent = `${activeItems.length}건`;
+            document.getElementById('stat-done').textContent = `${completedCount}건`;
+
+            // 가장 임박한 미완료 일정 찾기
+            const urgentContainer = document.getElementById('urgent-content');
+            if (activeItems.length === 0) {
+                urgentContainer.innerHTML = `
+                    <div class="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        <span>All Clear!</span>
+                    </div>
+                    <div class="my-2">
+                        <h2 class="text-xl sm:text-2xl font-bold text-white">남은 수행평가가 없습니다!</h2>
+                        <p class="text-slate-300 text-xs sm:text-sm mt-1">모든 일정을 완료했거나 새로운 일정을 등록해 보세요.</p>
+                    </div>
+                    <div>
+                        <button onclick="openModal()" class="text-xs font-semibold bg-white/15 hover:bg-white/25 text-white px-3.5 py-2 rounded-xl transition cursor-pointer">
+                            + 새 수행평가 등록하기
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            // 마감일 오름차순 정렬
+            const sortedActive = [...activeItems].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+            const nextTask = sortedActive[0];
+            const dDayInfo = calculateDDay(nextTask.dueDate);
+            const subStyle = getSubjectStyle(nextTask.subject);
+
+            let dDayBadgeClass = 'bg-brand-500 text-white';
+            if (dDayInfo.status === 'today' || dDayInfo.status === 'overdue') {
+                dDayBadgeClass = 'bg-rose-500 text-white animate-pulse';
+            } else if (dDayInfo.status === 'urgent') {
+                dDayBadgeClass = 'bg-amber-500 text-slate-950';
+            }
+
+            urgentContainer.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-300">
+                        <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i>
+                        <span>가장 임박한 수행평가</span>
+                    </span>
+                    <span class="px-3 py-1 rounded-full text-sm sm:text-base font-extrabold tracking-tight shadow-sm ${dDayBadgeClass}">
+                        ${dDayInfo.label}
+                    </span>
+                </div>
+
+                <div class="my-3">
+                    <div class="flex items-center gap-2 mb-1.5">
+                        <span class="px-2.5 py-0.5 rounded-md text-xs font-bold ${subStyle.bg} ${subStyle.text}">
+                            ${nextTask.subject}
+                        </span>
+                        <span class="text-xs text-slate-300 font-medium">${formatKoreanDate(nextTask.dueDate)} 마감</span>
+                    </div>
+                    <h2 class="text-lg sm:text-2xl font-extrabold text-white leading-snug line-clamp-1">
+                        ${escapeHtml(nextTask.title)}
+                    </h2>
+                    ${nextTask.memo ? `<p class="text-xs text-slate-300/90 mt-1 line-clamp-1">${escapeHtml(nextTask.memo)}</p>` : ''}
+                </div>
+
+                <div class="flex items-center justify-between pt-1">
+                    <span class="text-xs text-slate-400">
+                        ${sortedActive.length > 1 ? `외 ${sortedActive.length - 1}건의 일정 대기 중` : '마지막 남은 수행평가입니다!'}
+                    </span>
+                    <button onclick="toggleComplete('${nextTask.id}')" class="inline-flex items-center gap-1.5 text-xs font-bold bg-white text-slate-900 hover:bg-slate-100 px-3.5 py-1.5 rounded-xl transition cursor-pointer">
+                        <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600"></i>
+                        <span>완료 체크</span>
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderAssessmentList() {
+            const listContainer = document.getElementById('assessment-list');
+            const hideCompleted = document.getElementById('hide-completed-toggle').checked;
+            const sortBy = document.getElementById('sort-select').value;
+
+            // 1. 필터링
+            let filtered = assessments.filter(item => {
+                if (selectedSubjectFilter !== 'ALL' && item.subject !== selectedSubjectFilter) return false;
+                if (hideCompleted && item.completed) return false;
+                return true;
+            });
+
+            // 2. 정렬 (미완료 우선, 그 다음 선택된 정렬 기준)
+            filtered.sort((a, b) => {
+                if (a.completed !== b.completed) {
+                    return a.completed ? 1 : -1;
+                }
+                if (sortBy === 'dueDate') {
+                    return a.dueDate.localeCompare(b.dueDate);
+                } else if (sortBy === 'subject') {
+                    return a.subject.localeCompare(b.subject, 'ko') || a.dueDate.localeCompare(b.dueDate);
+                } else if (sortBy === 'importance') {
+                    const rankA = IMPORTANCE_MAP[a.importance]?.rank || 2;
+                    const rankB = IMPORTANCE_MAP[b.importance]?.rank || 2;
+                    return rankA - rankB || a.dueDate.localeCompare(b.dueDate);
+                }
+                return 0;
+            });
+
+            document.getElementById('list-count-badge').textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                            <i data-lucide="clipboard-list" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-slate-700">표시할 수행평가 일정이 없습니다</p>
+                            <p class="text-xs text-slate-400 mt-1">필터를 변경하거나 우측 상단 버튼으로 새 일정을 등록해 보세요.</p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            listContainer.innerHTML = filtered.map(item => {
+                const sub = getSubjectStyle(item.subject);
+                const dDay = calculateDDay(item.dueDate);
+                const imp = IMPORTANCE_MAP[item.importance] || IMPORTANCE_MAP.medium;
+
+                // D-Day 배지 스타일
+                let dDayStyle = 'bg-slate-100 text-slate-700';
+                let cardBorderStyle = 'border-slate-200/80 hover:border-slate-300';
+
+                if (!item.completed) {
+                    if (dDay.status === 'today') {
+                        dDayStyle = 'bg-rose-600 text-white font-extrabold shadow-xs';
+                        cardBorderStyle = 'border-rose-300 bg-rose-50/20';
+                    } else if (dDay.status === 'urgent') {
+                        dDayStyle = 'bg-amber-500 text-white font-extrabold';
+                        cardBorderStyle = 'border-amber-300 bg-amber-50/15';
+                    } else if (dDay.status === 'overdue') {
+                        dDayStyle = 'bg-rose-100 text-rose-700 font-bold';
+                        cardBorderStyle = 'border-rose-200';
+                    } else {
+                        dDayStyle = 'bg-brand-50 text-brand-700 font-bold';
+                    }
+                } else {
+                    dDayStyle = 'bg-emerald-50 text-emerald-700 font-semibold';
+                }
+
+                return `
+                    <div class="bg-white rounded-2xl p-4 sm:p-5 border ${cardBorderStyle} shadow-xs transition-all ${item.completed ? 'opacity-60 bg-slate-50/70' : ''}">
+                        <div class="flex items-start gap-3.5">
+                            <!-- 완료 체크박스 -->
+                            <button onclick="toggleComplete('${item.id}')" aria-label="완료 체크"
+                                class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition cursor-pointer ${
+                                    item.completed
+                                        ? 'bg-emerald-500 border-emerald-500 text-white'
+                                        : 'border-slate-300 hover:border-brand-500 bg-white'
+                                }">
+                                ${item.completed ? '<i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>' : ''}
+                            </button>
+
+                            <!-- 본문 내용 -->
+                            <div class="flex-1 min-w-0">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <!-- 과목 태그 -->
+                                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold border ${sub.bg} ${sub.text} ${sub.border}">
+                                            ${item.subject}
+                                        </span>
+                                        <!-- D-Day 배지 -->
+                                        <span class="px-2.5 py-0.5 rounded-lg text-xs ${dDayStyle}">
+                                            ${item.completed ? '완료됨' : dDay.label}
+                                        </span>
+                                        <!-- 중요도 배지 -->
+                                        <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${imp.badge}">
+                                            ${imp.label}
+                                        </span>
+                                        <!-- 반영 비율 -->
+                                        ${item.weight ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600">${escapeHtml(item.weight)}</span>` : ''}
+                                    </div>
+
+                                    <!-- 마감일 텍스트 -->
+                                    <span class="text-xs font-semibold text-slate-500 flex items-center gap-1">
+                                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+                                        ${formatKoreanDate(item.dueDate)}
+                                    </span>
+                                </div>
+
+                                <!-- 수행평가 제목 -->
+                                <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug ${item.completed ? 'line-through text-slate-500' : ''}">
+                                    ${escapeHtml(item.title)}
+                                </h3>
+
+                                <!-- 메모 영역 -->
+                                ${item.memo ? `
+                                    <div class="mt-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-600 leading-relaxed flex items-start gap-2">
+                                        <i data-lucide="file-text" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i>
+                                        <span class="whitespace-pre-line">${escapeHtml(item.memo)}</span>
+                                    </div>
+                                ` : ''}
+                            </div>
+
+                            <!-- 수정 / 삭제 액션 버튼 -->
+                            <div class="flex flex-col sm:flex-row items-center gap-1 shrink-0">
+                                <button onclick="openModal('${item.id}')" title="수정"
+                                    class="p-2 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-xl transition cursor-pointer">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="confirmDelete('${item.id}')" title="삭제"
+                                    class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderApp() {
+            renderSubjectFilters();
+            renderDashboard();
+            renderAssessmentList();
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 5. CRUD 및 모달 제어 함수
+        // ==========================================
+        function renderModalSubjectOptions(selectedSubject = '국어') {
+            const container = document.getElementById('modal-subject-options');
+            container.innerHTML = SUBJECTS.map(sub => {
+                const checked = sub.id === selectedSubject ? 'checked' : '';
+                return `
+                    <label class="cursor-pointer">
+                        <input type="radio" name="subject" value="${sub.id}" ${checked} class="peer sr-only">
+                        <div class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 bg-slate-50
+                            peer-checked:${sub.bg} peer-checked:${sub.text} peer-checked:${sub.border} peer-checked:ring-2 peer-checked:ring-brand-500/30 transition">
+                            <span class="w-2 h-2 rounded-full ${sub.dot}"></span>
+                            <span>${sub.name}</span>
+                        </div>
+                    </label>
+                `;
+            }).join('');
+        }
+
+        function openModal(editId = null) {
+            const modal = document.getElementById('form-modal');
+            const form = document.getElementById('assessment-form');
+            form.reset();
+
+            if (editId) {
+                const target = assessments.find(a => a.id === editId);
+                if (!target) return;
+                document.getElementById('modal-title').textContent = '수행평가 수정';
+                document.getElementById('edit-id').value = target.id;
+                renderModalSubjectOptions(target.subject);
+                document.getElementById('input-title').value = target.title;
+                document.getElementById('input-date').value = target.dueDate;
+                document.getElementById('input-importance').value = target.importance || 'medium';
+                document.getElementById('input-weight').value = target.weight || '';
+                document.getElementById('input-memo').value = target.memo || '';
+            } else {
+                document.getElementById('modal-title').textContent = '새 수행평가 등록';
+                document.getElementById('edit-id').value = '';
+                renderModalSubjectOptions(selectedSubjectFilter !== 'ALL' ? selectedSubjectFilter : '국어');
+                document.getElementById('input-date').value = getTodayStr(3); // 기본 3일 뒤 제안
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+            setTimeout(() => document.getElementById('input-title').focus(), 50);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('form-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-id').value;
+            const subject = document.querySelector('input[name="subject"]:checked')?.value || '기타';
+            const title = document.getElementById('input-title').value.trim();
+            const dueDate = document.getElementById('input-date').value;
+            const importance = document.getElementById('input-importance').value;
+            const weight = document.getElementById('input-weight').value.trim();
+            const memo = document.getElementById('input-memo').value.trim();
+
+            if (!title || !dueDate) return;
+
+            if (editId) {
+                const idx = assessments.findIndex(a => a.id === editId);
+                if (idx !== -1) {
+                    assessments[idx] = {
+                        ...assessments[idx],
+                        subject,
+                        title,
+                        dueDate,
+                        importance,
+                        weight,
+                        memo
+                    };
+                    showToast('수행평가 일정이 수정되었습니다.');
+                }
+            } else {
+                const newItem = {
+                    id: 'item-' + Date.now(),
+                    subject,
+                    title,
+                    dueDate,
+                    importance,
+                    weight,
+                    memo,
+                    completed: false
+                };
+                assessments.push(newItem);
+                showToast('새 수행평가가 등록되었습니다.');
+            }
+
+            saveData();
+            closeModal();
+            renderApp();
+        }
+
+        function toggleComplete(id) {
+            const item = assessments.find(a => a.id === id);
+            if (!item) return;
+            item.completed = !item.completed;
+            saveData();
+            renderApp();
+            showToast(item.completed ? '수행평가를 완료 처리했습니다! 🎉' : '완료 상태가 해제되었습니다.');
+        }
+
+        function confirmDelete(id) {
+            const item = assessments.find(a => a.id === id);
+            if (!item) return;
+            openConfirmModal(
+                '일정을 삭제할까요?',
+                `"${item.title}" 항목이 영구적으로 삭제됩니다.`,
+                '삭제하기',
+                () => {
+                    assessments = assessments.filter(a => a.id !== id);
+                    saveData();
+                    renderApp();
+                    showToast('일정이 삭제되었습니다.');
+                }
+            );
+        }
+
+        // 커스텀 확인 모달 제어
+        function openConfirmModal(title, desc, btnText, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-desc').textContent = desc;
+            const yesBtn = document.getElementById('confirm-yes-btn');
+            yesBtn.textContent = btnText;
+            pendingConfirmAction = onConfirm;
+
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            pendingConfirmAction = null;
+        }
+
+        document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+            if (typeof pendingConfirmAction === 'function') {
+                pendingConfirmAction();
+            }
+            closeConfirmModal();
+        });
+
+        // 토스트 알림
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 2500);
+        }
+
+        // XSS 방지용 이스케이프 함수
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // 배경 클릭 및 ESC 키로 모달 닫기
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeModal();
+                closeConfirmModal();
+            }
+        });
+
+        document.getElementById('form-modal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) closeModal();
+        });
+
+        document.getElementById('confirm-modal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) closeConfirmModal();
+        });
+
+        // ==========================================
+        // 6. 앱 초기화 실행
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            renderHeaderDate();
+            loadData();
+            renderApp();
+        });
+    </script>
+</body>
+</html>
